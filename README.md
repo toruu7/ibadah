@@ -28,8 +28,10 @@ Open source, no ads, no accounts, no tracking. Installed from GitHub Releases.
 
 ## Install
 
-1. Download the latest `ibadah-<version>.apk` from
-   [Releases](https://github.com/muhtadeet/ibadah/releases/latest).
+1. Download the latest APK from
+   [Releases](https://github.com/toruu7/ibadah/releases/latest):
+   `ibadah-<version>-arm64.apk` for almost any phone from 2017 on, or the larger
+   `ibadah-<version>.apk` if that one doesn't install.
 2. Open it on your phone and allow installing from your browser or file manager.
 3. Follow the setup: location, notifications, exact alarms and battery.
 
