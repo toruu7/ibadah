@@ -1,45 +1,51 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:ibadah_v2/models/theme_provider.dart';
-import 'package:ibadah_v2/screens/home.dart';
-import 'package:ibadah_v2/services/notification_service.dart';
 
-void main() async {
+import 'services/notification_scheduler.dart';
+import 'services/store.dart';
+import 'state/providers.dart';
+import 'ui/screens/onboarding_screen.dart';
+import 'ui/shell.dart';
+import 'ui/theme.dart';
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await NotificationService().init();
-  runApp(const ProviderScope(child: MyApp()));
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  // One-time setup. Permission prompts happen in onboarding, not here.
+  await NotificationScheduler.init();
+  final settings = await Store.loadSettings();
+  final status = await Store.loadStatus();
+  runApp(
+    ProviderScope(
+      overrides: [
+        initialSettingsProvider.overrideWithValue(settings),
+        initialStatusProvider.overrideWithValue(status),
+      ],
+      child: const IbadahApp(),
+    ),
+  );
 }
 
-class MyApp extends ConsumerWidget {
-  const MyApp({super.key});
+class IbadahApp extends ConsumerWidget {
+  const IbadahApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorSchemeSeed = ref.watch(colorProvider);
-    final themeMode = ref.watch(themeModeProvider);
-
+    final s = ref.watch(settingsProvider);
     return MaterialApp(
+      title: 'Ibadah',
       debugShowCheckedModeBanner: false,
-      themeMode: themeMode == ThemeModeOption.light
-          ? ThemeMode.light
-          : themeMode == ThemeModeOption.dark
-              ? ThemeMode.dark
-              : ThemeMode.system,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: colorSchemeSeed),
-        useMaterial3: true,
-        fontFamily: GoogleFonts.reemKufi().fontFamily,
+      themeMode: toThemeMode(s.themeMode),
+      theme: buildTheme(s.colorName, Brightness.light),
+      darkTheme: buildTheme(s.colorName, Brightness.dark),
+      themeAnimationDuration: const Duration(milliseconds: 400),
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 400),
+        child: s.onboarded
+            ? const Shell(key: ValueKey('shell'))
+            : const OnboardingScreen(key: ValueKey('onboarding')),
       ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: colorSchemeSeed,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-        fontFamily: GoogleFonts.reemKufi().fontFamily,
-      ),
-      home: const Home(),
     );
   }
 }

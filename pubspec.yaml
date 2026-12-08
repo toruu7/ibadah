@@ -1,5 +1,5 @@
-name: ibadah_v2
-description: "Prayer times app"
+name: ibadah
+description: "Prayer times, alerts, Qibla and a daily hadith for Android."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: "none" # Remove this line if you wish to publish to pub.dev
@@ -16,10 +16,10 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 2.0.0+1
+version: 3.0.0+3
 
 environment:
-  sdk: ^3.5.4
+  sdk: ^3.10.0
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -28,28 +28,29 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
-  adhan_dart: ^1.1.2
-  cupertino_icons: ^1.0.8
   flutter:
     sdk: flutter
-  flutter_local_notifications: ^18.0.0
-  flutter_native_splash: ^2.4.2
+  adhan_dart: ^2.0.2
+  flutter_compass: ^0.8.1
+  flutter_local_notifications: ^23.0.4
+  flutter_native_splash: ^2.4.8
   flutter_riverpod: ^2.6.1
-  geocoding: ^3.0.0
-  geolocator: ^13.0.1
-  google_fonts: ^6.2.1
-  hijri: ^3.0.0
-  http: ^1.2.2
-  intl: ^0.19.0
-  logger: ^2.4.0
-  lucide_icons: ^0.257.0
-  permission_handler: ^11.3.1
-  shared_preferences: ^2.3.3
-  timezone: 0.9.4
+  geocoding: ^5.0.1
+  geolocator: ^14.2.0
+  hijri: ^3.0.1
+  home_widget: ^0.10.0
+  http: ^1.6.0
+  intl: ^0.20.3
+  logger: ^2.8.0
+  permission_handler: ^13.1.1
+  shared_preferences: ^2.5.6
+  timezone: ^0.11.2
+  url_launcher: ^6.3.3
+  cupertino_icons: ^2.0.0
 
 dev_dependencies:
-  flutter_launcher_icons: ^0.14.1
-  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
+  flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
 
