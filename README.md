@@ -16,10 +16,18 @@ Open source, no ads, no accounts, no tracking. Installed from GitHub Releases.
   for high latitudes.
 - **Alerts that arrive on time.** Each alert is an exact alarm booked up to 30 days
   ahead. They survive reboots and app updates. Each prayer can be switched on or off,
-  with an optional reminder 5 to 30 minutes before.
+  set to sound, vibrate only or silent, with an optional reminder 5 to 30 minutes
+  before.
+- **Adjust times** by a few minutes per prayer to match your local mosque, and shift
+  the Hijri date by up to two days to match local moon sighting.
+- **Ramadan mode.** Suhoor-end (with Imsak) and Iftar times with a countdown on the
+  home screen, and an optional Suhoor wake-up alarm before Fajr.
+- **Monthly timetable**, shareable as an image or a PDF.
+- **English and Bangla**, including alerts, the widget and the daily hadith.
 - **Location** from the phone while the app is open, or a city chosen by hand. Location
   is never read in the background.
-- **Home-screen widget** showing the next prayer and a live countdown.
+- **Home-screen widgets**: a 2×2 one with the next two prayers and a live countdown,
+  and a one-row one.
 - **Qibla compass** with bearing and distance to Makkah.
 - **Daily hadith** from an-Nawawi's Forty Hadith, downloaded once and kept offline.
 - **Light on battery.** No background service and no periodic jobs. Timers and the

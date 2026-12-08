@@ -63,17 +63,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _useMyLocation() => _run(() async {
     final ok = await PermissionsService.requestLocation();
     if (!ok) {
-      setState(
-        () => _note = 'Location was not allowed. Choose a city instead.',
-      );
+      setState(() => _note = ref.read(stringsProvider).obLocationDenied);
       return;
     }
     final fix = await LocationService.currentFix();
     if (fix == null) {
-      setState(
-        () => _note =
-            'Could not get a location. Turn on location or choose a city.',
-      );
+      setState(() => _note = ref.read(stringsProvider).obLocationFailed);
       return;
     }
     final city =
@@ -104,6 +99,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final s = ref.watch(settingsProvider);
+    final l = ref.watch(stringsProvider);
 
     final (
       IconData icon,
@@ -113,20 +109,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     ) = switch (_step) {
       _Step.welcome => (
         CupertinoIcons.moon_stars_fill,
-        'Assalamu alaikum',
-        'Ibadah shows prayer times for where you are and alerts you when each '
-            'prayer begins, even when the app is closed.\n\nA few quick steps make '
-            'sure the alerts arrive on time.',
-        [_primary('Get started', _next)],
+        l.obWelcomeTitle,
+        l.obWelcomeBody,
+        [_primary(l.obGetStarted, _next)],
       ),
       _Step.location => (
         CupertinoIcons.location_fill,
-        'Where are you?',
-        'Prayer times depend on your location. Ibadah reads it only while the app '
-            'is open, never in the background.',
+        l.obLocationTitle,
+        l.obLocationBody,
         [
-          _primary('Use my location', _useMyLocation),
-          _secondary('Choose a city', () {
+          _primary(l.useMyLocation, _useMyLocation),
+          _secondary(l.chooseCity, () {
             Navigator.of(context).push(
               CupertinoPageRoute(
                 builder: (_) => CityPicker(
@@ -142,61 +135,54 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ),
       _Step.notifications => (
         CupertinoIcons.bell_fill,
-        'Allow notifications',
-        'Needed to alert you at each prayer time. You choose which prayers in '
-            'Settings.',
+        l.obNotifTitle,
+        l.obNotifBody,
         [
           _primary(
-            'Allow notifications',
+            l.obNotifTitle,
             () => _run(() async {
               await PermissionsService.requestNotifications();
               await _next();
             }),
           ),
-          _secondary('Not now', _next),
+          _secondary(l.notNow, _next),
         ],
       ),
       _Step.exactAlarms => (
         CupertinoIcons.alarm_fill,
-        'Allow exact alarms',
-        'Android needs this so alerts fire at the exact minute. On the next '
-            'screen, turn on "Allow setting alarms and reminders", then come back.',
+        l.obExactTitle,
+        l.obExactBody,
         [
           _primary(
-            'Open setting',
+            l.obOpenSetting,
             () => _run(() async {
               await PermissionsService.requestExactAlarms();
               await _next();
             }),
           ),
-          _secondary('Not now', _next),
+          _secondary(l.notNow, _next),
         ],
       ),
       _Step.battery => (
         CupertinoIcons.battery_100,
-        'Keep alerts running',
-        'Battery saving can delay or drop alerts, especially on Xiaomi, Oppo, '
-            'Vivo and Samsung phones. Allow Ibadah to run without battery '
-            'restrictions.',
+        l.obBatteryTitle,
+        l.obBatteryBody,
         [
           _primary(
-            'Allow',
+            l.allow,
             () => _run(() async {
               await PermissionsService.requestBatteryExemption();
               await _next();
             }),
           ),
-          _secondary('Not now', _next),
+          _secondary(l.notNow, _next),
         ],
       ),
       _Step.done => (
         CupertinoIcons.checkmark_seal_fill,
-        'All set',
-        s.hasLocation
-            ? 'Prayer times for ${s.city} are ready. Opening the app now and then '
-                  'keeps the next few weeks of alerts booked.'
-            : 'You can set your location any time in Settings.',
-        [_primary('Start', _finish)],
+        l.obDoneTitle,
+        s.hasLocation ? l.obDoneBody(s.city) : l.obDoneNoLocation,
+        [_primary(l.obStart, _finish)],
       ),
     };
 

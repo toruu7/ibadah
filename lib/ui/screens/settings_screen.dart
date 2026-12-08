@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/prayer.dart';
 import '../../core/settings.dart';
+import '../../services/format.dart';
 import '../../services/permissions_service.dart';
 import '../../state/providers.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'adjust_screen.dart';
 import 'city_picker.dart';
 import 'diagnostics_screen.dart';
 
@@ -23,15 +24,47 @@ class SettingsScreen extends ConsumerWidget {
     final perms = ref.watch(permissionsProvider).valueOrNull;
     final refresh = ref.watch(refreshProvider);
     final cs = Theme.of(context).colorScheme;
+    final l = ref.watch(stringsProvider);
 
-    Widget toggle(Prayer p, {String? subtitle}) => ListRow(
-      title: p.label,
-      subtitle: subtitle,
-      trailing: AppSwitch(
-        value: s.isEnabled(p),
-        onChanged: (v) => ctrl.update(s.withPrayerEnabled(p, v)),
-      ),
-    );
+    Widget toggle(Prayer p, {String? subtitle}) {
+      final on = s.isEnabled(p);
+      final style = s.styleOf(p);
+      return ListRow(
+        title: l.prayer(p),
+        subtitle: [?subtitle, if (on && style != AlertStyle.sound) l.style(style)]
+            .join(' · ')
+            .nullIfEmpty,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (on)
+              PopupMenuButton<AlertStyle>(
+                tooltip: l.style(style),
+                initialValue: style,
+                icon: Icon(_styleIcon(style), size: 20, color: cs.tertiary),
+                onSelected: (v) => ctrl.update(s.withStyle(p, v)),
+                itemBuilder: (_) => [
+                  for (final v in AlertStyle.values)
+                    PopupMenuItem(
+                      value: v,
+                      child: Row(
+                        children: [
+                          Icon(_styleIcon(v), size: 20),
+                          const SizedBox(width: 12),
+                          Text(l.style(v)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            AppSwitch(
+              value: on,
+              onChanged: (v) => ctrl.update(s.withPrayerEnabled(p, v)),
+            ),
+          ],
+        ),
+      );
+    }
 
     Widget permRow(
       String title,
@@ -44,7 +77,7 @@ class SettingsScreen extends ConsumerWidget {
       return ListRow(
         leading: icon,
         title: title,
-        subtitle: ok ? 'Allowed' : why,
+        subtitle: ok ? l.allowed : why,
         trailing: state == null
             ? const SizedBox(
                 width: 18,
@@ -61,40 +94,83 @@ class SettingsScreen extends ConsumerWidget {
                       .read(refreshProvider.notifier)
                       .run('permission changed', useGps: false);
                 },
-                child: const Text('Allow'),
+                child: Text(l.allow),
               ),
       );
     }
 
     return AppPage(
-      title: 'Settings',
+      title: l.settings,
       children: [
         InsetSection(
-          header: 'Prayer alerts',
+          header: l.prayerAlerts,
           children: [
             for (final p in Prayer.obligatory) toggle(p),
-            toggle(Prayer.sunrise, subtitle: 'End of Fajr time'),
-            toggle(Prayer.qiyam, subtitle: 'Last third of the night'),
+            toggle(Prayer.sunrise, subtitle: l.endOfFajr),
+            toggle(Prayer.qiyam, subtitle: l.lastThirdOfNight),
             ListRow(
-              title: 'Reminder before prayer',
+              title: l.reminderBefore,
               trailing: _Dropdown<int>(
                 value: s.reminderMinutes,
                 options: AppSettings.reminderChoices,
-                label: (m) => m == 0 ? 'Off' : '$m min',
+                label: (m) => m == 0 ? l.off : l.minutes(m),
                 onChanged: (m) => ctrl.update(s.copyWith(reminderMinutes: m)),
               ),
             ),
           ],
         ),
         InsetSection(
-          header: 'Location',
-          footer: s.locationMode == LocationMode.auto
-              ? 'Your location is read only while the app is open, never in '
-                    'the background.'
-              : 'Times are calculated for the chosen city.',
+          header: l.ramadanSection,
+          footer: l.suhoorAlarmHelp,
           children: [
             ListRow(
-              title: 'Use my location',
+              title: l.suhoorAlarm,
+              trailing: _Dropdown<int>(
+                value: s.suhoorMinutes,
+                options: AppSettings.suhoorChoices,
+                label: (m) => m == 0 ? l.off : l.minutes(m),
+                onChanged: (m) => ctrl.update(s.copyWith(suhoorMinutes: m)),
+              ),
+            ),
+          ],
+        ),
+        InsetSection(
+          header: l.timesSection,
+          footer: l.hijriAdjustHelp,
+          children: [
+            ListRow(
+              title: l.adjustTimes,
+              subtitle: s.adjust.isEmpty
+                  ? null
+                  : [
+                      for (final e in s.adjust.entries)
+                        '${l.prayer(e.key)} ${e.value > 0 ? '+' : '−'}'
+                            '${l.minutes(e.value.abs())}',
+                    ].join(', '),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AdjustScreen()),
+              ),
+            ),
+            ListRow(
+              title: l.hijriAdjust,
+              trailing: _Dropdown<int>(
+                value: s.hijriOffset,
+                options: const [-2, -1, 0, 1, 2],
+                label: l.days,
+                // Ramadan alarms depend on the Hijri date, so rebook.
+                onChanged: (d) => ctrl.update(s.copyWith(hijriOffset: d)),
+              ),
+            ),
+          ],
+        ),
+        InsetSection(
+          header: l.location,
+          footer: s.locationMode == LocationMode.auto
+              ? l.locationFooterAuto
+              : l.locationFooterManual,
+          children: [
+            ListRow(
+              title: l.useMyLocation,
               trailing: AppSwitch(
                 value: s.locationMode == LocationMode.auto,
                 onChanged: (v) async {
@@ -117,9 +193,9 @@ class SettingsScreen extends ConsumerWidget {
             ),
             ListRow(
               title: s.locationMode == LocationMode.auto
-                  ? 'Current place'
-                  : 'City',
-              subtitle: s.city.isEmpty ? 'Not set' : s.city,
+                  ? l.currentPlace
+                  : l.city,
+              subtitle: s.city.isEmpty ? l.notSet : s.city,
               onTap: s.locationMode == LocationMode.manual
                   ? () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const CityPicker()),
@@ -133,7 +209,7 @@ class SettingsScreen extends ConsumerWidget {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : IconButton(
-                            tooltip: 'Update location',
+                            tooltip: l.updateLocation,
                             onPressed: () => ref
                                 .read(refreshProvider.notifier)
                                 .run('manual refresh'),
@@ -144,46 +220,45 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
         InsetSection(
-          header: 'Reliability',
-          footer:
-              'Some phones (Xiaomi, Oppo, Vivo, Samsung and others) stop '
-              'alerts to save battery. Force-stopping the app also cancels them; '
-              'opening the app books them again.',
+          header: l.reliability,
+          footer: l.reliabilityFooter,
           children: [
             permRow(
-              'Notifications',
-              'Needed to show any alert.',
+              l.notifications,
+              l.notificationsWhy,
               Icons.notifications,
               perms?.notifications,
               PermissionsService.requestNotifications,
             ),
             permRow(
-              'Exact alarms',
-              'Without this, alerts can be minutes late.',
+              l.exactAlarms,
+              l.exactAlarmsWhy,
               Icons.alarm,
               perms?.exactAlarms,
               PermissionsService.requestExactAlarms,
             ),
             permRow(
-              'Unrestricted battery',
-              'Stops the system from delaying or dropping alerts.',
+              l.unrestrictedBattery,
+              l.batteryWhy,
               Icons.battery_full,
               perms?.batteryUnrestricted,
               PermissionsService.requestBatteryExemption,
             ),
             ListRow(
               leading: Icons.help_outline,
-              title: 'Instructions for my phone',
+              title: l.phoneInstructions,
               subtitle: 'dontkillmyapp.com',
               onTap: PermissionsService.openDontKillMyApp,
             ),
             ListRow(
               leading: Icons.monitor_heart_outlined,
-              title: 'Alert status',
+              title: l.alertStatus,
               subtitle: refresh.status.scheduledThrough == null
-                  ? 'No alerts booked'
-                  : '${refresh.status.alertCount} alerts booked until '
-                        '${DateFormat('d MMM').format(refresh.status.scheduledThrough!)}',
+                  ? l.noAlertsBooked
+                  : l.alertsBookedUntil(
+                      refresh.status.alertCount,
+                      Fmt.pattern(l, 'd MMM', refresh.status.scheduledThrough!),
+                    ),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const DiagnosticsScreen()),
               ),
@@ -191,28 +266,34 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
         InsetSection(
-          header: 'Appearance',
+          header: l.appearance,
           children: [
             ListRow(
-              title: 'Theme Mode',
+              title: l.language,
+              trailing: _Dropdown<AppLanguage>(
+                value: s.language,
+                options: AppLanguage.values,
+                label: l.languageName,
+                // Notification text and the widget use the language too.
+                onChanged: (v) => ctrl.update(s.copyWith(language: v)),
+              ),
+            ),
+            ListRow(
+              title: l.themeMode,
               trailing: _Dropdown<AppThemeMode>(
                 value: s.themeMode,
                 options: AppThemeMode.values,
-                label: (m) => switch (m) {
-                  AppThemeMode.system => 'System',
-                  AppThemeMode.light => 'Light',
-                  AppThemeMode.dark => 'Dark',
-                },
+                label: l.themeName,
                 onChanged: (m) =>
                     ctrl.update(s.copyWith(themeMode: m), reschedule: false),
               ),
             ),
             ListRow(
-              title: 'Color Scheme',
+              title: l.colorScheme,
               trailing: _Dropdown<String>(
                 value: s.colorName,
                 options: seedColors.keys.toList(),
-                label: (n) => n,
+                label: l.colorName,
                 onChanged: (n) =>
                     ctrl.update(s.copyWith(colorName: n), reschedule: false),
               ),
@@ -222,14 +303,23 @@ class SettingsScreen extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Text(
-            'Ibadah 3.0.0 · Muslim World League, Shafi Asr · Hadith: Forty '
-            'Hadith of an-Nawawi (fawazahmed0/hadith-api, public domain)',
+            '${l.appName} 3.1.0 · ${l.about}',
             style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
           ),
         ),
       ],
     );
   }
+}
+
+IconData _styleIcon(AlertStyle s) => switch (s) {
+  AlertStyle.sound => Icons.volume_up,
+  AlertStyle.vibrate => Icons.vibration,
+  AlertStyle.silent => Icons.notifications_paused_outlined,
+};
+
+extension on String {
+  String? get nullIfEmpty => isEmpty ? null : this;
 }
 
 class _Dropdown<T> extends StatelessWidget {

@@ -1,6 +1,7 @@
 import 'package:adhan_dart/adhan_dart.dart' hide Prayer;
 
 import 'prayer.dart';
+import 'settings.dart';
 
 /// Calculates prayer times with the Muslim World League method and Shafi Asr.
 ///
@@ -16,7 +17,31 @@ class PrayerCalc {
     return p;
   }
 
-  static PrayerDay day(double lat, double lng, DateTime localDate) {
+  /// Times for [localDate] at the saved location, with the user's per-prayer
+  /// adjustments applied. The settings must have a location.
+  static PrayerDay forSettings(AppSettings s, DateTime localDate) =>
+      day(s.latitude!, s.longitude!, localDate, adjust: s.adjust);
+
+  /// [count] consecutive days from [start] for the saved location.
+  static List<PrayerDay> daysForSettings(
+    AppSettings s,
+    DateTime start,
+    int count,
+  ) => [
+    for (var i = 0; i < count; i++)
+      forSettings(s, DateTime(start.year, start.month, start.day + i)),
+  ];
+
+  /// [adjust] adds minutes to individual prayers (negative = earlier). Qiyam is
+  /// derived from the adjusted Maghrib and next Fajr.
+  static PrayerDay day(
+    double lat,
+    double lng,
+    DateTime localDate, {
+    Map<Prayer, int> adjust = const {},
+  }) {
+    DateTime adj(DateTime t, Prayer p) =>
+        t.toUtc().add(Duration(minutes: adjust[p] ?? 0));
     final coords = Coordinates(lat, lng);
     final params = _params();
     final d = DateTime(localDate.year, localDate.month, localDate.day);
@@ -26,20 +51,20 @@ class PrayerCalc {
       calculationParameters: params,
     );
 
-    final maghrib = today.maghrib.toUtc();
-    final nextFajr = today.fajrAfter.toUtc();
+    final maghrib = adj(today.maghrib, Prayer.maghrib);
+    final nextFajr = adj(today.fajrAfter, Prayer.fajr);
     // Last third of the night between this Maghrib and the next Fajr.
     final night = nextFajr.difference(maghrib);
     final qiyam = maghrib.add(night * 2 ~/ 3);
 
     return PrayerDay(
       date: d,
-      fajr: today.fajr.toUtc(),
-      sunrise: today.sunrise.toUtc(),
-      dhuhr: today.dhuhr.toUtc(),
-      asr: today.asr.toUtc(),
+      fajr: adj(today.fajr, Prayer.fajr),
+      sunrise: adj(today.sunrise, Prayer.sunrise),
+      dhuhr: adj(today.dhuhr, Prayer.dhuhr),
+      asr: adj(today.asr, Prayer.asr),
       maghrib: maghrib,
-      isha: today.isha.toUtc(),
+      isha: adj(today.isha, Prayer.isha),
       qiyam: qiyam,
     );
   }

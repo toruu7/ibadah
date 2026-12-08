@@ -7,6 +7,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../core/planner.dart';
+import '../core/settings.dart';
 
 class ApplyResult {
   const ApplyResult(this.scheduled, this.failed, this.exact);
@@ -37,6 +38,27 @@ class NotificationScheduler {
     description: 'A reminder some minutes before each prayer',
     importance: Importance.high,
   );
+  static const vibrateChannel = AndroidNotificationChannel(
+    'prayer_vibrate',
+    'Prayer times (vibrate only)',
+    description: 'Alerts for prayers set to vibrate only',
+    importance: Importance.high,
+    playSound: false,
+  );
+  static const silentChannel = AndroidNotificationChannel(
+    'prayer_silent',
+    'Prayer times (silent)',
+    description: 'Alerts for prayers set to silent',
+    importance: Importance.high,
+    playSound: false,
+    enableVibration: false,
+  );
+  static const suhoorChannel = AndroidNotificationChannel(
+    'suhoor_alarm',
+    'Suhoor alarm',
+    description: 'Wake-up alert before Fajr in Ramadan',
+    importance: Importance.max,
+  );
   static const statusChannel = AndroidNotificationChannel(
     'app_status',
     'App status',
@@ -58,7 +80,14 @@ class NotificationScheduler {
     );
     final android = _android;
     if (android != null) {
-      for (final c in [prayerChannel, reminderChannel, statusChannel]) {
+      for (final c in [
+        prayerChannel,
+        reminderChannel,
+        vibrateChannel,
+        silentChannel,
+        suhoorChannel,
+        statusChannel,
+      ]) {
         await android.createNotificationChannel(c);
       }
     }
@@ -78,11 +107,17 @@ class NotificationScheduler {
   static Future<bool> canScheduleExact() async =>
       await _android?.canScheduleExactNotifications() ?? true;
 
-  static NotificationDetails _details(AlertKind kind) {
-    final c = switch (kind) {
-      AlertKind.onTime => prayerChannel,
-      AlertKind.reminder => reminderChannel,
-      AlertKind.renewal => statusChannel,
+  static NotificationDetails _details(
+    AlertKind kind, [
+    AlertStyle style = AlertStyle.sound,
+  ]) {
+    final c = switch ((kind, style)) {
+      (AlertKind.renewal, _) => statusChannel,
+      (AlertKind.suhoor, _) => suhoorChannel,
+      (_, AlertStyle.vibrate) => vibrateChannel,
+      (_, AlertStyle.silent) => silentChannel,
+      (AlertKind.reminder, _) => reminderChannel,
+      (AlertKind.onTime, _) => prayerChannel,
     };
     return NotificationDetails(
       android: AndroidNotificationDetails(
@@ -90,6 +125,8 @@ class NotificationScheduler {
         c.name,
         channelDescription: c.description,
         importance: c.importance,
+        playSound: c.playSound,
+        enableVibration: c.enableVibration,
         priority: kind == AlertKind.renewal
             ? Priority.defaultPriority
             : Priority.high,
@@ -145,7 +182,7 @@ class NotificationScheduler {
           title: a.title,
           body: a.body,
           scheduledDate: tz.TZDateTime.from(a.at.toUtc(), tz.UTC),
-          notificationDetails: _details(a.kind),
+          notificationDetails: _details(a.kind, a.style),
           androidScheduleMode: mode,
           payload: a.prayer?.name,
         );
@@ -162,7 +199,8 @@ class NotificationScheduler {
   static const _bookedKey = 'scheduler_booked_v1';
 
   static String _sig(PlannedAlert a, bool exact) =>
-      '${exact ? 'E' : 'I'}|${a.at.millisecondsSinceEpoch}|${a.title}|${a.body}';
+      '${exact ? 'E' : 'I'}|${a.at.millisecondsSinceEpoch}|${a.style.name}|'
+      '${a.title}|${a.body}';
 
   static Map<String, String> _decode(String? raw) {
     if (raw == null) return {};

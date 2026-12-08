@@ -1,9 +1,12 @@
-import 'package:intl/intl.dart';
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:logger/logger.dart';
 
 import '../core/planner.dart';
 import '../core/prayer_calc.dart';
 import '../core/settings.dart';
+import '../core/strings.dart';
+import 'format.dart';
 import 'location_service.dart';
 import 'notification_scheduler.dart';
 import 'store.dart';
@@ -57,23 +60,28 @@ class RefreshService {
       final now = DateTime.now();
       final horizon = AlertPlanner.horizonDays(s);
       // Start yesterday so tonight's Qiyam (after midnight) is included.
-      final days = PrayerCalc.days(
-        s.latitude!,
-        s.longitude!,
+      final days = PrayerCalc.daysForSettings(
+        s,
         DateTime(now.year, now.month, now.day - 1),
         horizon + 1,
       );
-      final fmt = DateFormat.jm();
+      final l = L.of(
+        s.language,
+        PlatformDispatcher.instance.locale.languageCode,
+      );
       final plan = AlertPlanner.plan(
         days: days,
         settings: s,
         now: now,
-        formatTime: (t) => fmt.format(t.toLocal()),
+        formatTime: (t) => Fmt.time(l, t),
+        l: l,
       );
       final result = await NotificationScheduler.apply(plan);
-      await WidgetService.update(days, s);
+      await WidgetService.update(days, s, l);
 
-      final prayerAlerts = plan.where((a) => a.kind != AlertKind.renewal);
+      final prayerAlerts = plan.where(
+        (a) => a.kind == AlertKind.onTime || a.kind == AlertKind.reminder,
+      );
       final st = RefreshStatus(
         lastRefresh: now,
         reason: reason,

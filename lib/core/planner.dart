@@ -1,7 +1,9 @@
+import 'hijri.dart';
 import 'prayer.dart';
 import 'settings.dart';
+import 'strings.dart';
 
-enum AlertKind { onTime, reminder, renewal }
+enum AlertKind { onTime, reminder, suhoor, renewal }
 
 /// One notification to book with the system alarm service.
 class PlannedAlert {
@@ -12,11 +14,13 @@ class PlannedAlert {
     required this.title,
     required this.body,
     this.prayer,
+    this.style = AlertStyle.sound,
   });
 
   final int id;
   final AlertKind kind;
   final Prayer? prayer;
+  final AlertStyle style;
 
   /// Absolute instant (UTC).
   final DateTime at;
@@ -43,13 +47,19 @@ class AlertPlanner {
 
   /// Stable id for an alert: the same day, prayer and kind always map to the same id,
   /// so rescheduling replaces an alert instead of adding a duplicate.
-  static int idFor(DateTime localDate, Prayer p, {required bool reminder}) {
+  static int idFor(DateTime localDate, Prayer p, {required bool reminder}) =>
+      _base(localDate) + p.index * 2 + (reminder ? 1 : 0);
+
+  /// Id of the Ramadan Suhoor alarm on [localDate] (slot 14 of the day's 16).
+  static int suhoorIdFor(DateTime localDate) => _base(localDate) + 14;
+
+  static int _base(DateTime localDate) {
     final day = DateTime.utc(
       localDate.year,
       localDate.month,
       localDate.day,
     ).difference(_epoch).inDays;
-    return firstPrayerId + day * 16 + p.index * 2 + (reminder ? 1 : 0);
+    return firstPrayerId + day * 16;
   }
 
   /// Alerts booked per day with these settings.
@@ -60,6 +70,9 @@ class AlertPlanner {
       n++;
       if (p.isObligatory && s.reminderMinutes > 0) n++;
     }
+    // Suhoor alarms only exist in Ramadan, but budget for them all year so the
+    // horizon doesn't change when Ramadan starts.
+    if (s.suhoorMinutes > 0) n++;
     return n;
   }
 
@@ -80,21 +93,24 @@ class AlertPlanner {
     required AppSettings settings,
     required DateTime now,
     required String Function(DateTime) formatTime,
+    L l = L.en,
   }) {
     final out = <PlannedAlert>[];
     for (final day in days) {
       for (final (prayer, at) in day.entries) {
         if (!settings.isEnabled(prayer)) continue;
         final t = formatTime(at);
+        final style = settings.styleOf(prayer);
         if (at.isAfter(now)) {
           out.add(
             PlannedAlert(
               id: idFor(day.date, prayer, reminder: false),
               kind: AlertKind.onTime,
               prayer: prayer,
+              style: style,
               at: at,
-              title: _title(prayer),
-              body: _body(prayer, t),
+              title: l.alertTitle(prayer),
+              body: l.alertBody(prayer, t),
             ),
           );
         }
@@ -107,12 +123,32 @@ class AlertPlanner {
                 id: idFor(day.date, prayer, reminder: true),
                 kind: AlertKind.reminder,
                 prayer: prayer,
+                style: style,
                 at: r,
-                title: '${prayer.label} in $mins min',
-                body: '${prayer.label} begins at $t',
+                title: l.reminderTitle(prayer, mins),
+                body: l.reminderBody(prayer, t),
               ),
             );
           }
+        }
+      }
+
+      // Ramadan: wake-up alarm before Fajr, always with sound.
+      final suhoor = settings.suhoorMinutes;
+      if (suhoor > 0 &&
+          HijriDate.of(day.date, settings.hijriOffset).isRamadan) {
+        final at = day.fajr.subtract(Duration(minutes: suhoor));
+        if (at.isAfter(now)) {
+          out.add(
+            PlannedAlert(
+              id: suhoorIdFor(day.date),
+              kind: AlertKind.suhoor,
+              prayer: Prayer.fajr,
+              at: at,
+              title: l.suhoorTitle,
+              body: l.suhoorBody(formatTime(day.fajr), suhoor),
+            ),
+          );
         }
       }
     }
@@ -127,10 +163,8 @@ class AlertPlanner {
             id: renewalId,
             kind: AlertKind.renewal,
             at: at,
-            title: 'Open Ibadah to keep alerts running',
-            body:
-                'Prayer alerts are booked for two more days. '
-                'Opening the app books the next few weeks.',
+            title: l.renewalTitle,
+            body: l.renewalBody,
           ),
         );
       }
@@ -139,16 +173,4 @@ class AlertPlanner {
     out.sort((a, b) => a.at.compareTo(b.at));
     return out.length > maxAlerts ? out.sublist(0, maxAlerts) : out;
   }
-
-  static String _title(Prayer p) => switch (p) {
-    Prayer.sunrise => 'Sunrise',
-    Prayer.qiyam => 'Qiyam',
-    _ => p.label,
-  };
-
-  static String _body(Prayer p, String t) => switch (p) {
-    Prayer.sunrise => 'Fajr time has ended · $t',
-    Prayer.qiyam => 'The last third of the night has begun · $t',
-    _ => 'It is time for ${p.label} · $t',
-  };
 }

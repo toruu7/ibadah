@@ -34,7 +34,7 @@ class _CityPickerState extends ConsumerState<CityPicker> {
         forceMaterialTransparency: true,
         titleSpacing: 0,
         title: Text(
-          'Choose City',
+          ref.watch(stringsProvider).chooseCity,
           style: TextStyle(fontSize: 24, color: cs.primaryFixedDim),
         ),
       ),
@@ -44,6 +44,7 @@ class _CityPickerState extends ConsumerState<CityPicker> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: CupertinoSearchTextField(
               autofocus: false,
+              placeholder: ref.watch(stringsProvider).search,
               style: TextStyle(color: cs.onSurface),
               onChanged: (v) => setState(() => _q = v),
             ),

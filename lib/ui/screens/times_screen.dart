@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/prayer.dart';
+import '../../core/strings.dart';
+import '../../services/format.dart';
 import '../../state/providers.dart';
 import '../widgets/common.dart';
+import 'timetable_screen.dart';
 
 /// Version-2 Salah Times layout: day heading, a two-column list of prayers, then
 /// a Sunrise / Sunset card. Adds day navigation and a bell per prayer.
@@ -38,13 +40,14 @@ class _TimesScreenState extends ConsumerState<TimesScreen> {
     final date = DateTime(today.year, today.month, today.day + _offset);
     final day = ref.watch(dayProvider(date));
     final settings = ref.watch(settingsProvider);
-    final fmt = DateFormat.jm();
+    final l = ref.watch(stringsProvider);
+    String fmt(DateTime t) => Fmt.time(l, t);
 
     final label = switch (_offset) {
-      0 => 'Today',
-      1 => 'Tomorrow',
-      -1 => 'Yesterday',
-      _ => DateFormat('EEE, d MMM').format(date),
+      0 => l.today,
+      1 => l.tomorrow,
+      -1 => l.yesterday,
+      _ => Fmt.pattern(l, 'EEE, d MMM', date),
     };
 
     Prayer? next;
@@ -58,8 +61,22 @@ class _TimesScreenState extends ConsumerState<TimesScreen> {
     }
 
     return AppPage(
-      title: 'Salah Times',
+      title: l.salahTimes,
       padding: const EdgeInsets.fromLTRB(0, 0, 0, 32),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: IconButton(
+            tooltip: l.monthlyTimetable,
+            icon: Icon(Icons.calendar_month, color: cs.tertiary),
+            onPressed: day == null
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const TimetableScreen()),
+                  ),
+          ),
+        ),
+      ],
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -92,12 +109,9 @@ class _TimesScreenState extends ConsumerState<TimesScreen> {
           ],
         ),
         if (day == null)
-          const Padding(
-            padding: EdgeInsets.all(30),
-            child: Text(
-              'Set your location in Settings to see prayer times.',
-              textAlign: TextAlign.center,
-            ),
+          Padding(
+            padding: const EdgeInsets.all(30),
+            child: Text(l.setLocationForTimes, textAlign: TextAlign.center),
           )
         else ...[
           Padding(
@@ -106,8 +120,9 @@ class _TimesScreenState extends ConsumerState<TimesScreen> {
               children: [
                 for (final p in _shown)
                   _Row(
-                    name: p.label,
-                    time: fmt.format(day.timeOf(p).toLocal()),
+                    name: l.prayer(p),
+                    time: fmt(day.timeOf(p)),
+                    l: l,
                     highlighted: _offset == 0 && p == next,
                     alertOn: settings.isEnabled(p),
                     onBell: () {
@@ -140,14 +155,14 @@ class _TimesScreenState extends ConsumerState<TimesScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    _SunCell('Sunrise', fmt.format(day.sunrise.toLocal())),
+                    _SunCell(l.sunrise, fmt(day.sunrise)),
                     VerticalDivider(
                       color: cs.onSurface,
                       indent: 10,
                       endIndent: 10,
                       thickness: 1,
                     ),
-                    _SunCell('Sunset', fmt.format(day.maghrib.toLocal())),
+                    _SunCell(l.sunset, fmt(day.maghrib)),
                   ],
                 ),
               ),
@@ -171,8 +186,10 @@ class _Row extends StatelessWidget {
     required this.highlighted,
     required this.alertOn,
     required this.onBell,
+    required this.l,
   });
 
+  final L l;
   final String name;
   final String time;
   final bool highlighted;
@@ -195,7 +212,7 @@ class _Row extends StatelessWidget {
           Text(time, style: style),
           IconButton(
             onPressed: onBell,
-            tooltip: alertOn ? 'Alert on' : 'Alert off',
+            tooltip: alertOn ? l.alertOn : l.alertOff,
             icon: Icon(
               alertOn
                   ? Icons.notifications_active

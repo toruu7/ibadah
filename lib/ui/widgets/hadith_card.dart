@@ -12,6 +12,7 @@ class HadithCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
     final h = ref.watch(hadithProvider);
+    final l = ref.watch(stringsProvider);
 
     return GroupCard(
       child: Column(
@@ -22,7 +23,7 @@ class HadithCard extends ConsumerWidget {
               Icon(Icons.menu_book, size: 16, color: cs.tertiary),
               const SizedBox(width: 8),
               Text(
-                'Daily Hadith',
+                l.dailyHadith,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -57,7 +58,7 @@ class HadithCard extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      '${hadith.collection}, no. ${hadith.number}',
+                      l.hadithRef(hadith.collection, hadith.number),
                       style: TextStyle(
                         fontSize: 13,
                         color: cs.onSurfaceVariant,
@@ -75,17 +76,18 @@ class HadithCard extends ConsumerWidget {
 
   Widget _offline(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
+    final l = ref.watch(stringsProvider);
     return Row(
       children: [
         Expanded(
           child: Text(
-            'Connect to the internet once to download the hadith collection.',
+            l.hadithOffline,
             style: TextStyle(fontSize: 15, color: cs.onSurfaceVariant),
           ),
         ),
         TextButton(
           onPressed: () => ref.invalidate(hadithProvider),
-          child: const Text('Retry'),
+          child: Text(l.retry),
         ),
       ],
     );

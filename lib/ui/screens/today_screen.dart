@@ -1,28 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hijri/hijri_calendar.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/prayer.dart';
 import '../../core/prayer_calc.dart';
+import '../../core/strings.dart';
+import '../../services/format.dart';
 import '../../state/providers.dart';
 import '../widgets/common.dart';
 import '../widgets/hadith_card.dart';
+import '../widgets/ramadan_card.dart';
 import '../widgets/status_banner.dart';
 
 /// Home page with the version-2 layout: "Time for", the current prayer, what is
-/// next, a countdown, then the daily hadith.
+/// next, a countdown, then the daily hadith. In Ramadan a Suhoor / Iftar card
+/// appears above the hadith.
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(settingsProvider);
+    final l = ref.watch(stringsProvider);
+    final hijri = ref.watch(hijriProvider);
     final cs = Theme.of(context).colorScheme;
-    final hijri = HijriCalendar.now();
 
     return AppPage(
-      title: 'Ibadah',
+      title: l.appName,
       actions: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -41,7 +44,7 @@ class TodayScreen extends ConsumerWidget {
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 180),
                     child: Text(
-                      s.city.isEmpty ? 'No location' : s.city,
+                      s.city.isEmpty ? l.noLocation : s.city,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 14,
@@ -52,19 +55,30 @@ class TodayScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 2),
-              Text(
-                '${hijri.longMonthName} ${hijri.hDay}, ${hijri.hYear} AH',
-                style: TextStyle(fontSize: 14, color: cs.primaryFixed),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 202),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    hijri.format(l),
+                    maxLines: 1,
+                    style: TextStyle(fontSize: 14, color: cs.primaryFixed),
+                  ),
+                ),
               ),
             ],
           ),
         ),
       ],
-      children: const [
-        StatusBanner(),
-        _NowAndNext(),
-        SizedBox(height: 50),
-        HadithCard(),
+      children: [
+        const StatusBanner(),
+        const _NowAndNext(),
+        const SizedBox(height: 50),
+        if (hijri.isRamadan) ...[
+          RamadanCard(day: hijri.day),
+          const SizedBox(height: 24),
+        ],
+        const HadithCard(),
       ],
     );
   }
@@ -76,15 +90,16 @@ class _NowAndNext extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final days = ref.watch(threeDaysProvider);
+    final l = ref.watch(stringsProvider);
     final cs = Theme.of(context).colorScheme;
     if (days == null) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 40),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 40),
         child: Center(
           child: Text(
-            'Set your location in Settings to see prayer times.',
+            l.setLocationForTimes,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16),
+            style: const TextStyle(fontSize: 16),
           ),
         ),
       );
@@ -94,21 +109,18 @@ class _NowAndNext extends ConsumerWidget {
       builder: (context, now) {
         final (cur, next) = PrayerCalc.currentAndNext(days, now);
         final current = switch (cur?.prayer) {
-          Prayer.sunrise => 'A Fresh Start',
+          Prayer.sunrise => l.freshStart,
           null => '—',
-          final p => p.label,
+          final p => l.prayer(p),
         };
         final remaining = next == null
             ? Duration.zero
             : next.at.difference(now);
-        final nextTime = next == null
-            ? ''
-            : DateFormat.jm().format(next.at.toLocal());
 
         return Column(
           children: [
             const SizedBox(height: 20),
-            const Text('Time for', style: TextStyle(fontSize: 16)),
+            Text(l.timeFor, style: const TextStyle(fontSize: 16)),
             const SizedBox(height: 20),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 400),
@@ -121,16 +133,16 @@ class _NowAndNext extends ConsumerWidget {
             const SizedBox(height: 20),
             if (next != null)
               Text(
-                'Next up is ${next.prayer.label} at $nextTime',
+                l.nextUpAt(l.prayer(next.prayer), Fmt.time(l, next.at)),
                 style: const TextStyle(fontSize: 16),
               ),
             const SizedBox(height: 20),
             Text(
-              'After',
+              l.after,
               style: TextStyle(color: cs.primaryFixed, fontSize: 18),
             ),
             const SizedBox(height: 16),
-            _Countdown(remaining),
+            _Countdown(remaining, l),
             Padding(
               padding: const EdgeInsets.only(top: 50),
               child: Divider(
@@ -150,13 +162,14 @@ class _NowAndNext extends ConsumerWidget {
 
 /// Hours, minutes and seconds in three aligned columns.
 class _Countdown extends StatelessWidget {
-  const _Countdown(this.d);
+  const _Countdown(this.d, this.l);
   final Duration d;
+  final L l;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    String two(int n) => n.toString().padLeft(2, '0');
+    String two(int n) => l.n(n.toString().padLeft(2, '0'));
     Widget cell(String value, String label) => SizedBox(
       width: 84,
       child: Column(
@@ -184,11 +197,11 @@ class _Countdown extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        cell(two(d.inHours), 'Hours'),
+        cell(two(d.inHours), l.hours),
         sep(),
-        cell(two(d.inMinutes.remainder(60)), 'Mins'),
+        cell(two(d.inMinutes.remainder(60)), l.mins),
         sep(),
-        cell(two(d.inSeconds.remainder(60)), 'Secs'),
+        cell(two(d.inSeconds.remainder(60)), l.secs),
       ],
     );
   }

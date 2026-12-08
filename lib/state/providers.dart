@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/hijri.dart';
 import '../core/prayer.dart';
 import '../core/prayer_calc.dart';
 import '../core/settings.dart';
+import '../core/strings.dart';
 import '../services/hadith_service.dart';
 import '../services/permissions_service.dart';
 import '../services/refresh_service.dart';
@@ -115,9 +118,8 @@ final threeDaysProvider = Provider<List<PrayerDay>?>((ref) {
       ref.watch(dateProvider).valueOrNull ??
       DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
   if (!s.hasLocation) return null;
-  return PrayerCalc.days(
-    s.latitude!,
-    s.longitude!,
+  return PrayerCalc.daysForSettings(
+    s,
     DateTime(today.year, today.month, today.day - 1),
     3,
   );
@@ -127,12 +129,28 @@ final threeDaysProvider = Provider<List<PrayerDay>?>((ref) {
 final dayProvider = Provider.family<PrayerDay?, DateTime>((ref, date) {
   final s = ref.watch(settingsProvider);
   if (!s.hasLocation) return null;
-  return PrayerCalc.day(s.latitude!, s.longitude!, date);
+  return PrayerCalc.forSettings(s, date);
 });
 
 final hadithProvider = FutureProvider<Hadith?>((ref) {
   ref.watch(dateProvider);
-  return HadithService.today();
+  final l = ref.watch(stringsProvider);
+  return HadithService.today(edition: HadithService.editionFor(l.locale));
+});
+
+/// UI text in the chosen language.
+final stringsProvider = Provider<L>((ref) {
+  final lang = ref.watch(settingsProvider.select((s) => s.language));
+  return L.of(lang, PlatformDispatcher.instance.locale.languageCode);
+});
+
+/// Today's Hijri date with the user's offset.
+final hijriProvider = Provider<HijriDate>((ref) {
+  final offset = ref.watch(settingsProvider.select((s) => s.hijriOffset));
+  final now = DateTime.now();
+  final today = ref.watch(dateProvider).valueOrNull ??
+      DateTime(now.year, now.month, now.day);
+  return HijriDate.of(today, offset);
 });
 
 final permissionsProvider = FutureProvider<PermissionSnapshot>((ref) {

@@ -15,6 +15,7 @@ class StatusBanner extends ConsumerWidget {
     final perms = ref.watch(permissionsProvider).valueOrNull;
     final refresh = ref.watch(refreshProvider);
     final cs = Theme.of(context).colorScheme;
+    final l = ref.watch(stringsProvider);
     final st = refresh.status;
 
     late final IconData icon;
@@ -25,7 +26,7 @@ class StatusBanner extends ConsumerWidget {
     if (perms != null && perms.alertsBlocked) {
       icon = Icons.notifications_off;
       color = cs.error;
-      text = 'Notifications are off. Tap to turn them on.';
+      text = l.bannerNotificationsOff;
       onTap = () async {
         await PermissionsService.requestNotifications();
         ref.invalidate(permissionsProvider);
@@ -42,8 +43,8 @@ class StatusBanner extends ConsumerWidget {
       icon = Icons.error_outline;
       color = Colors.orange.shade700;
       text = perms.exactAlarms != PermState.granted
-          ? 'Alerts may be late: allow exact alarms.'
-          : 'Alerts may be late: battery saver can stop them.';
+          ? l.bannerAllowExact
+          : l.bannerBattery;
       onTap = () async {
         if (perms.exactAlarms != PermState.granted) {
           await PermissionsService.requestExactAlarms();

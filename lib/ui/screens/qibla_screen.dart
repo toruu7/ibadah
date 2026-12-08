@@ -94,15 +94,16 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen>
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(settingsProvider);
+    final l = ref.watch(stringsProvider);
     final cs = Theme.of(context).colorScheme;
 
     if (!s.hasLocation) {
-      return const AppPage(
-        title: 'Qibla',
+      return AppPage(
+        title: l.qibla,
         children: [
           Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('Set your location in Settings to find the Qibla.'),
+            padding: const EdgeInsets.all(24),
+            child: Text(l.qiblaNoLocation),
           ),
         ],
       );
@@ -121,19 +122,17 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen>
 
     String hint;
     if (_noSensor) {
-      hint =
-          'This phone has no compass. Face ${bearing.toStringAsFixed(0)}° from north.';
+      hint = l.qiblaNoCompass(bearing.toStringAsFixed(0));
     } else if (offBy == null) {
-      hint = 'Waiting for the compass…';
+      hint = l.qiblaWaiting;
     } else if (_aligned) {
-      hint = 'You are facing the Qibla';
+      hint = l.qiblaFacing;
     } else {
-      hint =
-          'Turn ${offBy > 0 ? 'right' : 'left'} ${offBy.abs().toStringAsFixed(0)}°';
+      hint = l.qiblaTurn(offBy > 0, offBy.abs().toStringAsFixed(0));
     }
 
     return AppPage(
-      title: 'Qibla',
+      title: l.qibla,
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 24),
@@ -176,19 +175,17 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen>
           ),
         ),
         InsetSection(
-          footer:
-              'Hold the phone flat, away from magnets and metal. If the direction '
-              'looks wrong, move the phone in a figure-eight to calibrate.',
+          footer: l.qiblaHelp,
           children: [
             ListRow(
               leading: Icons.navigation,
-              title: 'Qibla bearing',
-              trailing: Text('${bearing.toStringAsFixed(1)}°'),
+              title: l.qiblaBearing,
+              trailing: Text(l.n('${bearing.toStringAsFixed(1)}°')),
             ),
             ListRow(
               leading: Icons.place,
-              title: 'Distance to Makkah',
-              trailing: Text('${km.round()} km'),
+              title: l.distanceToMakkah,
+              trailing: Text(l.km(km.round())),
             ),
           ],
         ),
